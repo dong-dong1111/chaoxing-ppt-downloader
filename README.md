@@ -35,7 +35,7 @@
 
 ### 方式一：直接下载 exe（推荐，Windows 10/11 64 位）
 
-不想装 Python 的同学，直接到 [**Releases**](https://github.com/dong-dong1111/chaoxing-ppt-downloader/releases/latest) 下载 `学习通PPT下载器-v1.0.0-win64.zip`（约 25 MB）：
+不想装 Python 的同学，直接到 [**Releases**](https://github.com/dong-dong1111/chaoxing-ppt-downloader/releases/latest) 下载 `chaoxing-ppt-downloader-v1.0.0-win64.zip`（约 25 MB）：
 
 1. 解压到任意文件夹
 2. 双击 **`学习通PPT下载器.exe`** 即可，无需安装任何环境
