@@ -33,17 +33,26 @@
 
 ## 安装
 
-### 方式一：小白一键（Windows）
+### 方式一：直接下载 exe（推荐，Windows 10/11 64 位）
+
+不想装 Python 的同学，直接到 [**Releases**](https://github.com/dong-dong1111/chaoxing-ppt-downloader/releases/latest) 下载 `学习通PPT下载器-v1.0.0-win64.zip`（约 25 MB）：
+
+1. 解压到任意文件夹
+2. 双击 **`学习通PPT下载器.exe`** 即可，无需安装任何环境
+3. 若 Windows 弹出「已保护你的电脑」，点「更多信息」→「仍要运行」（未签名程序的正常提示）
+4. 首次启动约 3~8 秒（自解压运行库），属于正常现象；课件默认保存在 exe 同目录的 `downloads\`
+
+### 方式二：从源码运行（Windows 小白一键）
 
 1. 安装 [Python](https://www.python.org/downloads/) 或 Anaconda（安装时勾选 Add to PATH）
 2. 下载本仓库（`Code` → `Download ZIP`，或 `git clone`）
 3. 双击 **`安装依赖.bat`**，等它跑完（只做一次）
 4. 双击 **`一键下载PPT.bat`** 打开图形界面
 
-### 方式二：命令行
+### 方式三：命令行
 
 ```bash
-git clone https://github.com/<你的用户名>/chaoxing-ppt-downloader.git
+git clone https://github.com/dong-dong1111/chaoxing-ppt-downloader.git
 cd chaoxing-ppt-downloader
 pip install -r requirements.txt
 ```
@@ -57,7 +66,8 @@ pip install -r requirements.txt
 3. 把网址粘贴到文本框（支持一次粘贴多行）
 4. Cookie 一栏：
    - 点 **从浏览器读取** 自动获取（Edge / Chrome 已登录学习通即可）
-   - 若读取失败：先**完全退出**该浏览器再试；仍失败就看下面的「手动获取 Cookie」
+   - 若弹窗提示「需要关闭浏览器」：点「是」，程序会自动关闭 Edge / Chrome 再读取（浏览器运行时 Windows 会锁住 Cookie 数据库），重开浏览器后标签页一般会自动恢复
+   - 也可以按 `F12` 手动复制 Cookie 粘贴（见下方「手动获取 Cookie」）
 5. 点 **开始下载**，下方日志会显示进度，文件保存在 `downloads\`（可改目录、点「打开目录」）
 
 Cookie 和保存目录会记在本机 `.cx_config.json`（已在 `.gitignore` 中，不会被提交），下次打开不用重填。
@@ -116,7 +126,7 @@ python chaoxing_ppt.py --from-html "C:/.../页面_files/file.html" -o downloads
 ## 常见问题
 
 **Q：提示「自动读取 Cookie 失败」/ PermissionError？**
-浏览器运行时会锁住 Cookie 数据库。先完全退出 Edge / Chrome 再点「从浏览器读取」；或者按 `F12` 手动复制 Cookie 粘贴进去（只保存在本机）。
+浏览器运行时会锁住 Cookie 数据库。图形界面会弹窗询问是否自动关闭 Edge / Chrome 后重试，点「是」即可；也可以手动按 `F12` 复制 Cookie 粘贴进去（只保存在本机）。
 
 **Q：浏览器地址栏直接打开直链报 403？**
 下载服务器会校验 `Referer`，浏览器直接访问不带，所以被拒。用本工具下载即可（它会带上正确的 Referer）；命令行用 `curl` 手动测时可加 `-e "https://pan-yz.chaoxing.com/"`。
@@ -155,12 +165,27 @@ chaoxing-ppt-downloader/
 ├── cx_downloader.pyw    # 图形界面（导入 chaoxing_ppt）
 ├── 一键下载PPT.bat        # Windows 双击启动 GUI
 ├── 安装依赖.bat           # Windows 一键 pip install
+├── build_exe.bat        # 重新打包成单文件 exe（PyInstaller）
+├── app.ico              # 图标
 ├── requirements.txt
 ├── docs/
 │   └── 手动下载方法.md    # 不用脚本时的手动步骤
 ├── .gitignore           # 已排除 Cookie 配置与下载内容
 └── LICENSE
 ```
+
+---
+
+## 自己打包 exe
+
+想改代码后重新发布安装包：
+
+```bash
+pip install pyinstaller pillow
+build_exe.bat
+```
+
+产物在 `dist\ChaoxingPPTDownloader.exe`（单文件、免安装，已内置 Python 运行库与全部依赖）。
 
 ---
 

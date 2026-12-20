@@ -7,15 +7,21 @@ import contextlib
 import json
 import os
 import queue
+import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
-BASE = Path(__file__).resolve().parent
+# 打包成 exe 后 __file__ 指向临时解压目录，配置/下载目录应跟着 exe 走
+if getattr(sys, "frozen", False):
+    BASE = Path(sys.executable).resolve().parent
+else:
+    BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
 import chaoxing_ppt as cx  # noqa: E402
 
@@ -80,7 +86,7 @@ class App:
         ttk.Button(ck, text="从浏览器读取", command=self.read_browser).pack(side="left", padx=4)
 
         ck_tip = ttk.Label(frm, foreground="#666", wraplength=740,
-                           text="Cookie 可留空：点「从浏览器读取」自动获取（若失败，再到 Edge 按 F12 复制粘贴，只保存在本机）")
+                           text="Cookie 可留空：点「从浏览器读取」自动获取（读取时需临时关闭 Edge/Chrome；也可按 F12 复制粘贴，只保存在本机）")
         ck_tip.pack(anchor="w", padx=10)
 
         # ---- 输出目录 ----
@@ -161,6 +167,24 @@ class App:
     def toggle_cookie(self):
         self.ent_cookie.config(show="" if self.var_show.get() else "•")
 
+    # ---------- 浏览器 Cookie ----------
+    @staticmethod
+    def close_browsers():
+        """Edge / Chrome 运行时会把 Cookie 库锁住，需要先关掉才能读。"""
+        for img in ("msedge.exe", "chrome.exe"):
+            try:
+                subprocess.run(["taskkill", "/F", "/T", "/IM", img],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except Exception:
+                pass
+
+    def _set_cookie(self, ck):
+        s = "; ".join(f"{k}={v}" for k, v in ck.items())
+        self.root.after(0, lambda: self.var_cookie.set(s))
+        self.root.after(0, lambda: self.append_log(f"[✔] 已读取 Cookie（{len(ck)} 个），可直接开始下载\n"))
+        self.root.after(0, lambda: self.var_status.set("Cookie 已就绪"))
+
     def read_browser(self):
         self.append_log("[i] 正在尝试读取浏览器里的学习通登录态…\n")
         self.var_status.set("读取 Cookie 中…")
@@ -170,13 +194,42 @@ class App:
             with contextlib.redirect_stdout(QueueWriter(self.q)):
                 ck = cx.load_cookies_from_browser("auto")
             if ck:
-                s = "; ".join(f"{k}={v}" for k, v in ck.items())
-                self.root.after(0, lambda: self.var_cookie.set(s))
-                self.root.after(0, lambda: self.append_log(f"[✔] 已读取 Cookie（{len(ck)} 个），可直接开始下载\n"))
-                self.root.after(0, lambda: self.var_status.set("Cookie 已就绪"))
+                self._set_cookie(ck)
+            else:
+                self.root.after(0, self._offer_close_browser)
+
+        threading.Thread(target=job, daemon=True).start()
+
+    def _offer_close_browser(self):
+        self.var_status.set("读取失败")
+        if self.worker and self.worker.is_alive():
+            return
+        yes = messagebox.askyesno(
+            "需要关闭浏览器",
+            "没读到 Cookie：Edge / Chrome 正在运行，Windows 会把 Cookie 数据库锁住。\n\n"
+            "是否自动关闭 Edge / Chrome 后再读取一次？\n"
+            "（未提交的网页内容请先保存；重新打开浏览器后标签页通常会自动恢复）")
+        if not yes:
+            self.append_log("[i] 已取消。也可以手动粘贴 Cookie：在浏览器按 F12 → 网络(Network) → "
+                            "刷新页面 → 点任一请求 → 复制 Cookie 请求头的值，粘贴到上面输入框。\n")
+            return
+        self.append_log("[i] 正在关闭 Edge / Chrome …\n")
+        self.var_status.set("关闭浏览器中…")
+
+        def job():
+            self.close_browsers()
+            ck = None
+            for _ in range(12):
+                time.sleep(0.5)
+                with contextlib.redirect_stdout(QueueWriter(self.q)):
+                    ck = cx.load_cookies_from_browser("auto")
+                if ck:
+                    break
+            if ck:
+                self._set_cookie(ck)
             else:
                 self.root.after(0, lambda: self.append_log(
-                    "[✘] 自动读取失败：请先完全关闭 Edge 再点一次；仍然失败就按 F12 复制 Cookie 粘贴到上面输入框\n"))
+                    "[✘] 仍然读取失败，请手动粘贴 Cookie（F12 → 网络 → 复制 Cookie 请求头的值）\n"))
                 self.root.after(0, lambda: self.var_status.set("需要手动填 Cookie"))
 
         threading.Thread(target=job, daemon=True).start()
